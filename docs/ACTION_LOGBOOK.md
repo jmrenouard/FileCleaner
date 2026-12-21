@@ -17,6 +17,17 @@
 
 ## 2. Completed Actions (`COMPLETED`)
 
+### ACT-019 — Add SEO Metadata, Root Sitemaps, Absolute `hreflang`, `SetEnvIf` `X-Robots-Tag`, and Cloudflare Beacon (`Issue #54`)
+
+- **Date / Time (ISO)**: `2026-12-21T07:05:00Z`
+- **Issue / Branch**: `#54` (`fix/issue-54-seo-metadata-and-versioned-docs`)
+- **Request**: Implement SEO remediation for `https://filecleaner.lightpath.fr/` (`robots.txt`, root `sitemap.xml`, `llms.txt`, `BingSiteAuth.xml`, `.htaccess` `SetEnvIf` `X-Robots-Tag` and root `Cache-Control`, deduplicated homepage `<title>`, absolute EN/FR/`x-default` `hreflang`, OpenGraph, Twitter Card, Schema.org JSON-LD, and source-persisted Cloudflare Web Analytics beacon).
+- **Changes**:
+  - Created [`overrides/main.html`](../overrides/main.html) and updated [`mkdocs.yml`](../mkdocs.yml), [`mkdocs.fr.yml`](../mkdocs.fr.yml), and [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py): Wired `custom_dir: overrides`, `DEFAULT_CF_BEACON_TOKEN` (`CF_BEACON_TOKEN` env override), `seo_hreflang` (`en`, `fr`, `x-default`), null-safe `404.html` handling, deduplicated `<title>`, OG/Twitter/JSON-LD, and Cloudflare beacon injection.
+  - Modified [`scripts/build_versioned_docs.py`](../scripts/build_versioned_docs.py), [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml), [`.github/workflows/docs-ci.yml`](../.github/workflows/docs-ci.yml), [`tests/test_mkdocs_publishing.py`](../tests/test_mkdocs_publishing.py), [`docs/RCA_REGISTER.md`](RCA_REGISTER.md), and [`docs/ACTION_LOGBOOK.md`](ACTION_LOGBOOK.md): Added `overrides/main.html` overlay, root SEO files (`robots.txt`, `<sitemapindex>` EN+FR `sitemap.xml`, `llms.txt`, `BingSiteAuth.xml`), `mod_setenvif` `.htaccess` rules, workflow path triggers/checks, SEO tests, and `RCA-011`.
+- **Result**:
+  - `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -q`: `26 passed`.
+
 ### ACT-018 — Separate EN/FR MkDocs Builds, Author French Diátaxis/STF Tree, Fix Mermaid Diagrams & Add E2E Tutorial Tests (`Issue #40`)
 
 - **Date / Time (ISO)**: `2026-11-24T00:55:00Z`

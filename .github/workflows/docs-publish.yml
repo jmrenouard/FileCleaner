@@ -7,6 +7,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "mkdocs.fr.yml"
+      - "overrides/**"
       - "README.md"
       - "README.fr.md"
       - "CHANGELOG.md"
@@ -25,6 +26,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "mkdocs.fr.yml"
+      - "overrides/**"
       - "README.md"
       - "README.fr.md"
       - "CHANGELOG.md"
@@ -103,6 +105,10 @@ jobs:
             site_dist/index.html \
             site_dist/fr/index.html \
             site_dist/.htaccess \
+            site_dist/robots.txt \
+            site_dist/sitemap.xml \
+            site_dist/llms.txt \
+            site_dist/BingSiteAuth.xml \
             site_dist/main/index.html \
             site_dist/main/versions.json \
             site_dist/main/fr/index.html \
@@ -179,6 +185,10 @@ jobs:
       - name: Run live HTTPS smoke checks on filecleaner.lightpath.fr
         run: |
           curl -fsSL https://filecleaner.lightpath.fr/versions.json | grep -q '"version"'
+          curl -fsSL https://filecleaner.lightpath.fr/robots.txt | grep -q 'Sitemap:'
+          curl -fsSL https://filecleaner.lightpath.fr/sitemap.xml | grep -q 'sitemapindex'
+          curl -fsSL https://filecleaner.lightpath.fr/llms.txt | grep -q 'FileCleaner'
+          curl -fsSL https://filecleaner.lightpath.fr/BingSiteAuth.xml | grep -q '26999CE6D22B64092F4F3CB9159AC386'
           curl -fsSLI https://filecleaner.lightpath.fr/latest/
           curl -fsSLI https://filecleaner.lightpath.fr/main/
           curl -fsSLI https://filecleaner.lightpath.fr/main/fr/

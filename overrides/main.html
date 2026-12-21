@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block site_meta %}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% if page and page.meta and page.meta.description %}<meta name="description" content="{{ page.meta.description }}">{% elif config.site_description %}<meta name="description" content="{{ config.site_description }}">{% endif %}
+{% if page and page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+{% if page and page.previous_page %}<link rel="prev" href="{{ page.previous_page.url | url }}">{% endif %}
+{% if page and page.next_page %}<link rel="next" href="{{ page.next_page.url | url }}">{% endif %}
+{% if config.extra and config.extra.seo_hreflang %}{% for alt in config.extra.seo_hreflang %}<link rel="alternate" href="{{ alt.href }}" hreflang="{{ alt.lang }}">{% endfor %}{% elif config.extra and config.extra.alternate is iterable %}{% for alt in config.extra.alternate %}<link rel="alternate" href="{{ alt.link | url }}" hreflang="{{ alt.lang | d(config.theme.language | d('en')) }}">{% endfor %}{% endif %}
+<link rel="icon" href="{{ config.theme.favicon | url }}"><meta name="generator" content="mkdocs-{{ mkdocs_version }}, mkdocs-material">
+{% endblock %}
+{% block htmltitle %}
+{% set mt = (page.meta.title | default('', true) | trim) if (page and page.meta and page.meta.title) else '' %}
+{% set pt = mt if mt else ((page.title | striptags | trim) if (page and page.title) else '') %}
+{% if page and page.is_homepage %}<title>{{ pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name }}</title>
+{% elif pt and pt != config.site_name and config.site_name not in pt %}<title>{{ pt }} - {{ config.site_name }}</title>
+{% else %}<title>{{ pt or config.site_name }}</title>{% endif %}
+{% endblock %}
+{% block extrahead %}
+{% if page %}
+{% set mt = (page.meta.title | default('', true) | trim) if (page.meta and page.meta.title) else '' %}
+{% set pt = mt if mt else ((page.title | striptags | trim) if page.title else '') %}
+{% set st = (pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name) if page.is_homepage else ((pt ~ " - " ~ config.site_name) if (pt and pt != config.site_name and config.site_name not in pt) else (pt or config.site_name)) %}
+{% set sd = page.meta.description if (page.meta and page.meta.description) else config.site_description %}
+{% set su = page.canonical_url if page.canonical_url else config.site_url %}
+{% set si = (config.site_url ~ "assets/logo.png") if config.site_url else "" %}
+<meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}"><meta property="og:site_name" content="{{ config.site_name }}"><meta property="og:title" content="{{ st }}">
+{% if sd %}<meta property="og:description" content="{{ sd }}">{% endif %}{% if su %}<meta property="og:url" content="{{ su }}">{% endif %}
+<meta property="og:locale" content="{{ 'fr_FR' if config.theme.language == 'fr' else 'en_US' }}">{% if si %}<meta property="og:image" content="{{ si }}">{% endif %}
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{{ st }}">{% if sd %}<meta name="twitter:description" content="{{ sd }}">{% endif %}{% if si %}<meta name="twitter:image" content="{{ si }}">{% endif %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":{{ ("SoftwareApplication" if page.is_homepage else "TechArticle") | tojson }},{% if page.is_homepage %}"name":{{ config.site_name | tojson }},"applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, macOS, Windows",{% else %}"headline":{{ st | tojson }},{% endif %}"description":{{ (sd or config.site_name) | tojson }},"url":{{ (su or "") | tojson }},"inLanguage":{{ (config.theme.language or "en") | tojson }},"codeRepository":{{ (config.repo_url or "") | tojson }},"author":{"@type":"Person","name":"Jean-Marie Renouard"},"publisher":{"@type":"Organization","name":"LightPath","url":"https://www.lightpath.fr/"}}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+{% if config.extra and config.extra.cf_beacon_token %}<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":{{ config.extra.cf_beacon_token | tojson }}}'></script>{% endif %}
+{% endblock %}

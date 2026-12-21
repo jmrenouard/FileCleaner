@@ -23,9 +23,17 @@ _PRIVATE_OUTPUT_RE = re.compile(
 ALWAYS_OVERLAY_FILES: tuple[str, ...] = (
     "mkdocs.yml",
     "mkdocs.fr.yml",
+    "overrides/main.html",
     "scripts/mkdocs_hooks.py",
     "docs/stylesheets/extra.css",
     "docs/javascripts/katex.js",
+)
+
+BINGSITEAUTH_XML = (
+    '<?xml version="1.0"?>\n'
+    "<users>\n"
+    "\t<user>26999CE6D22B64092F4F3CB9159AC386</user>\n"
+    "</users>\n"
 )
 
 FALLBACK_OVERLAY_FILES: tuple[str, ...] = (
@@ -131,10 +139,57 @@ def render_redirect_html(
     )
 
 
+def render_robots_txt(base_url: str) -> str:
+    """Render root `robots.txt` disallowing dev/main paths and pointing to `sitemap.xml`."""
+    clean_base = base_url.rstrip("/")
+    return (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /main/\n"
+        "Disallow: /dev/\n"
+        "Disallow: /master/\n\n"
+        f"Sitemap: {clean_base}/sitemap.xml\n"
+    )
+
+
+def render_root_sitemap_xml(sitemap_urls: list[str]) -> str:
+    """Render root `<sitemapindex>` referencing canonical latest-release sitemaps."""
+    items = "".join(
+        f"  <sitemap>\n    <loc>{html.escape(url, quote=True)}</loc>\n  </sitemap>\n"
+        for url in sitemap_urls
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{items}"
+        "</sitemapindex>\n"
+    )
+
+
+def render_llms_txt(base_url: str, latest_version: str) -> str:
+    """Render curated `/llms.txt` index summarizing FileCleaner documentation."""
+    clean_base = base_url.rstrip("/")
+    ver = latest_version.strip("/")
+    return (
+        "# FileCleaner Documentation\n\n"
+        "> Deterministic pure-Rust directory retention, backup safety guardrails, 6-layer in-use detection, S3 archival, and daemon engine.\n\n"
+        f"- Canonical EN ({ver}): {clean_base}/{ver}/\n"
+        f"- Canonical FR ({ver}): {clean_base}/{ver}/fr/\n"
+        f"- Sitemap: {clean_base}/sitemap.xml\n"
+        f"- Tutorials: {clean_base}/{ver}/01-tutorials/\n"
+        f"- How-To Guides: {clean_base}/{ver}/02-how-to-guides/\n"
+        f"- Reference: {clean_base}/{ver}/03-reference/\n"
+        f"- Explanation: {clean_base}/{ver}/04-explanation/\n"
+        "- Source Repository: https://github.com/jmrenouard/FileCleaner\n"
+    )
+
+
 def render_htaccess(latest_version: str, main_version: str = "main") -> str:
     """Render Apache `.htaccess` for IONOS with HTTPS enforcement, security headers, and version redirects."""
     clean_latest = latest_version.strip("/")
     clean_main = main_version.strip("/")
+    escaped_latest = re.escape(clean_latest)
+    noindex_branches = "dev|master" if clean_latest == clean_main else f"{re.escape(clean_main)}|dev|master"
     return f"""# FileCleaner Versioned Documentation Apache Configuration (IONOS)
 Options -Indexes -MultiViews
 DirectoryIndex index.html
@@ -145,6 +200,13 @@ ErrorDocument 404 /{clean_latest}/404.html
   AddOutputFilterByType DEFLATE application/javascript application/json image/svg+xml
 </IfModule>
 
+<IfModule mod_setenvif.c>
+  SetEnvIf Request_URI "^/$" ROOT_REDIRECT=1
+  SetEnvIf Request_URI "^/(?:{noindex_branches})(?:/|$)" NOINDEX_DOC=1
+  SetEnvIf Request_URI "^/v?[0-9]+\\.[0-9]+\\.[0-9]+(?:/|$)" NOINDEX_DOC=1
+  SetEnvIf Request_URI "^/{escaped_latest}(?:/|$)" !NOINDEX_DOC
+</IfModule>
+
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
@@ -153,6 +215,8 @@ ErrorDocument 404 /{clean_latest}/404.html
   <FilesMatch "versions\\.json$">
     Header set Cache-Control "public, max-age=300, must-revalidate"
   </FilesMatch>
+  Header always set Cache-Control "no-cache, no-store, must-revalidate" env=ROOT_REDIRECT
+  Header always set X-Robots-Tag "noindex, follow" env=NOINDEX_DOC
 </IfModule>
 
 <IfModule mod_rewrite.c>
@@ -444,8 +508,28 @@ def build_versioned_site(
             )
 
     latest_version = release_tags[0] if release_tags else "main"
+    clean_base = base_url.rstrip("/")
+    sitemaps = [f"{clean_base}/{latest_version}/sitemap.xml"]
+    if (resolved_out / latest_version / "fr" / "sitemap.xml").is_file():
+        sitemaps.append(f"{clean_base}/{latest_version}/fr/sitemap.xml")
     (resolved_out / ".htaccess").write_text(
         render_htaccess(latest_version=latest_version, main_version="main"),
+        encoding="utf-8",
+    )
+    (resolved_out / "robots.txt").write_text(
+        render_robots_txt(clean_base),
+        encoding="utf-8",
+    )
+    (resolved_out / "sitemap.xml").write_text(
+        render_root_sitemap_xml(sitemaps),
+        encoding="utf-8",
+    )
+    (resolved_out / "llms.txt").write_text(
+        render_llms_txt(clean_base, latest_version),
+        encoding="utf-8",
+    )
+    (resolved_out / "BingSiteAuth.xml").write_text(
+        BINGSITEAUTH_XML,
         encoding="utf-8",
     )
     (resolved_out / "index.html").write_text(

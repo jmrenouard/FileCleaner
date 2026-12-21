@@ -193,6 +193,18 @@
 - **Result & Non-Regression Test**:
   - `diataxis_check.py docs --strict --check-ste --lang en`, `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -v`, and multi-version `scripts/build_versioned_docs.py` (`main`, `v1.0.1`, `v1.0.0`) verify zero broken relative links on both `main` and immutable historical release tags.
 
+### RCA-011 — Duplicate Homepage `<title>`, `/main/` `hreflang` Bleed, Missing Root SEO Files, and Unmanaged `noindex` (`Issue #54`)
+
+- **Date / Linked Action**: `2026-12-21` (`ACT-019` / Issue `#54`)
+- **Observed Symptom**:
+  - `https://filecleaner.lightpath.fr/v1.0.1/` emitted duplicate `<title>FileCleaner Documentation - FileCleaner Documentation</title>`, pointed `hreflang` to `/main/` and `/main/fr/`, and lacked root `/robots.txt`, `/sitemap.xml`, `/llms.txt`, OG/Twitter/JSON-LD, `X-Robots-Tag: noindex, follow` on non-latest directories, and source-persisted Cloudflare Web Analytics beacon.
+- **Root Cause Analysis (5 Whys)**:
+  - `docs/index.md` set `title: FileCleaner Documentation` equal to `site_name`, `v1.0.1` had been built before `_sync_alternate_switcher` and lacked absolute `seo_hreflang` + `x-default`, and `build_versioned_docs.py` lacked root SEO files, `mod_setenvif` `.htaccess` rules, and `overrides/main.html`.
+- **Applied Change / Fix**:
+  - Added null-safe `overrides/main.html` (`custom_dir: overrides`), `seo_hreflang` and `DEFAULT_CF_BEACON_TOKEN` (`CF_BEACON_TOKEN` override) in `scripts/mkdocs_hooks.py`, and root SEO files + `mod_setenvif` `.htaccess` rules in `scripts/build_versioned_docs.py`.
+- **Result & Non-Regression Test**:
+  - Verified by `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -q` (`26 passed`, including E2E `WORKTREE`, `v1.0.1`, and `v1.0.0`).
+
 ---
 
 ## 2. Technical Dead-Ends & Abandoned Leads (`IMP`)
