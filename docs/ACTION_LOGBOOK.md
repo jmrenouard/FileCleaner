@@ -17,6 +17,18 @@
 
 ## 2. Completed Actions (`COMPLETED`)
 
+### ACT-020 — Emit Page-Specific `hreflang` Pairs and Branded FR Homepage Title (`Issue #56`)
+
+- **Date / Time (ISO)**: `2026-12-21T08:05:00Z`
+- **Issue / Branch**: `#56` (`fix/issue-56-page-hreflang-and-fr-title`)
+- **Request**: Fix Gate 2 findings: emit page-specific EN/FR/`x-default` `hreflang` links on subpages (omitting `fr` on EN-only pages) and replace `<title>Accueil</title>` on the French homepage with `FileCleaner — Nettoyage & Gestion de Fichiers`.
+- **Changes**:
+  - Updated [`scripts/mkdocs_hooks.py`](../scripts/mkdocs_hooks.py), [`overrides/main.html`](../overrides/main.html), [`tests/test_mkdocs_publishing.py`](../tests/test_mkdocs_publishing.py), and [`docs/ACTION_LOGBOOK.md`](ACTION_LOGBOOK.md): Added `resolve_page_hreflang`, `on_page_context`, French `homepage_title`, generic `Accueil`/`Home` filter in `overrides/main.html`, and subpage `hreflang` / FR title assertions.
+- **Result**:
+  - `pytest tests/test_diataxis_documentation.py tests/test_mkdocs_publishing.py -q`: `26 passed`.
+
+---
+
 ### ACT-019 — Add SEO Metadata, Root Sitemaps, Absolute `hreflang`, `SetEnvIf` `X-Robots-Tag`, and Cloudflare Beacon (`Issue #54`)
 
 - **Date / Time (ISO)**: `2026-12-21T07:05:00Z`
