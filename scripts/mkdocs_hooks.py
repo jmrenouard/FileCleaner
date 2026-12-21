@@ -38,6 +38,38 @@ QUADRANT_HISTORICAL_FALLBACKS_FR: dict[str, tuple[str, ...]] = {
     "03-reference": ("GUIDE_UTILISATEUR.md",),
     "04-explications": ("SPECIFICATIONS.md", "GUIDE_UTILISATEUR.md"),
 }
+PAGE_TRANSLATIONS_EN_TO_FR: dict[str, str] = {
+    "index.md": "index.md",
+    "overview-en.md": "overview-fr.md",
+    "CHANGELOG.md": "CHANGELOG.md",
+    "ACTION_LOGBOOK.md": "ACTION_LOGBOOK.md",
+    "RCA_REGISTER.md": "RCA_REGISTER.md",
+    "01-tutorials/index.md": "01-tutoriels/index.md",
+    "01-tutorials/01-local-retention-sandbox.md": "01-tutoriels/01-bac-a-sable-retention-locale.md",
+    "01-tutorials/02-backup-guard-and-in-use-lab.md": "01-tutoriels/02-laboratoire-backup-guard-et-in-use.md",
+    "01-tutorials/03-postgres-wal-s3-docker-lab.md": "01-tutoriels/03-laboratoire-docker-postgres-wal-s3.md",
+    "en/HOWTO.md": "HOWTO.md",
+    "02-how-to-guides/index.md": "02-guides-pratiques/index.md",
+    "02-how-to-guides/deployment/deploy-filecleaner-docker-and-systemd.md": "02-guides-pratiques/deploiement/deployer-filecleaner-docker-et-systemd.md",
+    "02-how-to-guides/operations/configure-backup-retention-and-s3-archival.md": "02-guides-pratiques/exploitation/configurer-retention-et-archivage-s3.md",
+    "02-how-to-guides/operations/run-reactive-daemon-and-rotate-logs.md": "02-guides-pratiques/exploitation/executer-demon-reactif-et-rotation-journaux.md",
+    "02-how-to-guides/incident-response/remediate-backup-freeze-or-s3-failure.md": "02-guides-pratiques/gestion-incidents/resoudre-gel-sauvegarde-ou-echec-s3.md",
+    "02-how-to-guides/security/enforce-pre-delete-hooks-and-toctou-guards.md": "02-guides-pratiques/securite/appliquer-hooks-pre-suppression-et-toctou.md",
+    "en/COOKBOOK_EXAMPLES.md": "EXEMPLES_RECETTES.md",
+    "03-reference/index.md": "03-reference/index.md",
+    "03-reference/configuration/config-schema-and-invariants.md": "03-reference/configuration/schema-configuration-et-invariants.md",
+    "03-reference/cli-and-scripts/cli-commands-and-exit-codes.md": "03-reference/cli-et-scripts/commandes-cli-et-codes-sortie.md",
+    "03-reference/troubleshooting-codes/error-and-alert-matrix.md": "03-reference/codes-erreurs/matrice-erreurs-et-alertes.md",
+    "en/USER_GUIDE.md": "GUIDE_UTILISATEUR.md",
+    "en/SPECIFICATIONS.md": "SPECIFICATIONS.md",
+    "04-explanation/index.md": "04-explications/index.md",
+    "04-explanation/architecture-overview/fail-closed-six-phase-pipeline.md": "04-explications/vue-architecture/pipeline-fail-closed-six-phases.md",
+    "04-explanation/design-decisions/adr-001-pure-rust-fail-closed-engine.md": "04-explications/decisions-architecture/adr-001-moteur-pur-rust-fail-closed.md",
+    "04-explanation/design-decisions/adr-002-diataxis-versioned-mkdocs-publishing.md": "04-explications/decisions-architecture/adr-002-publication-diataxis-mkdocs-versionnee.md",
+    "04-explanation/deep-dives/retention-calculus-and-toctou-defenses.md": "04-explications/analyses-internes/calcul-retention-et-defenses-toctou.md",
+}
+PAGE_TRANSLATIONS_FR_TO_EN: dict[str, str] = {v: k for k, v in PAGE_TRANSLATIONS_EN_TO_FR.items()}
+_SHARED_BILINGUAL_ROOT_DOCS = frozenset({"ACTION_LOGBOOK.md", "RCA_REGISTER.md"})
 _EN_ONLY_REPO_FILES = frozenset({"README.md", "docs/index.md"})
 _EN_ONLY_DOC_PREFIXES = (
     "en/",
@@ -930,6 +962,8 @@ def on_config(config: Any) -> Any:
     extra["cf_beacon_token"] = os.environ.get(
         "CF_BEACON_TOKEN", DEFAULT_CF_BEACON_TOKEN
     ).strip()
+    if lang == "fr":
+        extra.setdefault("homepage_title", "FileCleaner — Nettoyage & Gestion de Fichiers")
     parsed_site = urlsplit(str(getattr(config, "site_url", "") or "").strip())
     if parsed_site.scheme and parsed_site.netloc:
         origin = f"{parsed_site.scheme}://{parsed_site.netloc}"
@@ -1001,6 +1035,76 @@ def on_files(files: Files, config: Any) -> Files:
             files.append(File.generated(config, virtual_uri, abs_src_path=str(src_path)))
 
     return files
+
+
+def _is_shared_bilingual_doc(uri: str) -> bool:
+    return uri in _SHARED_BILINGUAL_ROOT_DOCS or bool(_RELEASE_NOTES_SEMVER_RE.match(uri))
+
+
+def resolve_page_hreflang(src_uri: str, config: Any) -> list[dict[str, str]]:
+    """Build verified per-page absolute `hreflang` alternates (`en`, `fr`, `x-default`)."""
+    raw_site_url = str(
+        (config.get("site_url") if isinstance(config, dict) else getattr(config, "site_url", ""))
+        or ""
+    ).strip()
+    parsed = urlsplit(raw_site_url)
+    if not (parsed.scheme and parsed.netloc):
+        return []
+    lang = _get_config_language(config)
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    en_base, fr_base = _derive_language_base_paths(raw_site_url, lang=lang)
+    use_dir = bool(
+        config.get("use_directory_urls", True)
+        if isinstance(config, dict)
+        else getattr(config, "use_directory_urls", True)
+    )
+    raw_docs = config.get("docs_dir") if isinstance(config, dict) else getattr(config, "docs_dir", None)
+    docs = Path(raw_docs) if raw_docs else None
+    root = docs.parent if docs else None
+    norm = src_uri.replace("\\", "/").lstrip("/")
+
+    def _ok(uri: str, target_lang: str) -> bool:
+        if docs is None:
+            return False
+        if uri in VIRTUAL_DOCS:
+            return bool(root and (root / VIRTUAL_DOCS[uri][0]).is_file())
+        if _is_shared_bilingual_doc(uri):
+            return (docs / uri).is_file()
+        if target_lang == "fr":
+            return (docs / "fr" / uri).is_file()
+        return (docs / uri).is_file()
+
+    if lang == "en":
+        en_href = f"{origin}{en_base}{_to_directory_url(norm, use_dir)}"
+        fr_uri = norm if _is_shared_bilingual_doc(norm) else PAGE_TRANSLATIONS_EN_TO_FR.get(norm)
+        if fr_uri and _ok(fr_uri, "fr"):
+            fr_href = f"{origin}{fr_base}{_to_directory_url(fr_uri, use_dir)}"
+            return [
+                {"lang": "en", "href": en_href},
+                {"lang": "fr", "href": fr_href},
+                {"lang": "x-default", "href": en_href},
+            ]
+        return [{"lang": "en", "href": en_href}, {"lang": "x-default", "href": en_href}]
+
+    fr_href = f"{origin}{fr_base}{_to_directory_url(norm, use_dir)}"
+    en_uri = norm if _is_shared_bilingual_doc(norm) else PAGE_TRANSLATIONS_FR_TO_EN.get(norm)
+    if en_uri and _ok(en_uri, "en"):
+        en_href = f"{origin}{en_base}{_to_directory_url(en_uri, use_dir)}"
+        return [
+            {"lang": "en", "href": en_href},
+            {"lang": "fr", "href": fr_href},
+            {"lang": "x-default", "href": en_href},
+        ]
+    return [{"lang": "fr", "href": fr_href}, {"lang": "x-default", "href": fr_href}]
+
+
+def on_page_context(context: dict[str, Any], page: Any, config: Any, nav: Any) -> dict[str, Any]:
+    """Attach page-specific `seo_hreflang` alternates for `overrides/main.html`."""
+    del nav
+    if page and getattr(page, "file", None):
+        src = getattr(page.file, "src_uri", None) or str(page.file.src_path).replace("\\", "/")
+        context["seo_hreflang"] = resolve_page_hreflang(src, config)
+    return context
 
 
 def on_page_markdown(markdown: str, page: Any, config: Any, files: Files) -> str:

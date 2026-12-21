@@ -673,6 +673,27 @@ def test_mkdocs_hooks_fr_language_isolation_and_alternate_links(
         {"lang": "x-default", "href": "https://filecleaner.lightpath.fr/v1.0.1/"},
     ]
     assert cfg_fr["extra"]["cf_beacon_token"] == hooks.DEFAULT_CF_BEACON_TOKEN
+    assert cfg_fr["extra"]["homepage_title"] == "FileCleaner — Nettoyage & Gestion de Fichiers"
+
+    (docs_dir / "ACTION_LOGBOOK.md").write_text("# Action Logbook\n", encoding="utf-8")
+    (docs_dir / "team-sessions").mkdir(exist_ok=True)
+    (docs_dir / "team-sessions" / "team-session-2026-11-20.md").write_text("# Team\n", encoding="utf-8")
+    en_sub_cfg = _AttrDict({"docs_dir": str(docs_dir), "site_url": "https://filecleaner.lightpath.fr/v1.0.1/", "theme": {"language": "en"}})
+    fr_sub_cfg = _AttrDict({"docs_dir": str(docs_dir), "site_url": "https://filecleaner.lightpath.fr/v1.0.1/fr/", "theme": {"language": "fr"}})
+    assert hooks.resolve_page_hreflang("ACTION_LOGBOOK.md", en_sub_cfg) == [
+        {"lang": "en", "href": "https://filecleaner.lightpath.fr/v1.0.1/ACTION_LOGBOOK/"},
+        {"lang": "fr", "href": "https://filecleaner.lightpath.fr/v1.0.1/fr/ACTION_LOGBOOK/"},
+        {"lang": "x-default", "href": "https://filecleaner.lightpath.fr/v1.0.1/ACTION_LOGBOOK/"},
+    ]
+    assert hooks.resolve_page_hreflang("ACTION_LOGBOOK.md", fr_sub_cfg) == [
+        {"lang": "en", "href": "https://filecleaner.lightpath.fr/v1.0.1/ACTION_LOGBOOK/"},
+        {"lang": "fr", "href": "https://filecleaner.lightpath.fr/v1.0.1/fr/ACTION_LOGBOOK/"},
+        {"lang": "x-default", "href": "https://filecleaner.lightpath.fr/v1.0.1/ACTION_LOGBOOK/"},
+    ]
+    assert hooks.resolve_page_hreflang("team-sessions/team-session-2026-11-20.md", en_sub_cfg) == [
+        {"lang": "en", "href": "https://filecleaner.lightpath.fr/v1.0.1/team-sessions/team-session-2026-11-20/"},
+        {"lang": "x-default", "href": "https://filecleaner.lightpath.fr/v1.0.1/team-sessions/team-session-2026-11-20/"},
+    ]
     assert cfg_fr["nav"] == [
         {"Accueil": "index.md"},
         {"Tutoriels": ["01-tutoriels/index.md"]},
@@ -910,11 +931,22 @@ def test_build_versioned_docs_end_to_end_worktree_v101_and_v100(tmp_path: Path) 
     v101_en = (out_dir / "v1.0.1" / "index.html").read_text(encoding="utf-8")
     v101_fr = (out_dir / "v1.0.1" / "fr" / "index.html").read_text(encoding="utf-8")
     assert "<title>FileCleaner Documentation</title>" in v101_en
+    assert "<title>FileCleaner — Nettoyage & Gestion de Fichiers</title>" in v101_fr
+    assert "<title>Accueil</title>" not in v101_fr
     assert "FileCleaner Documentation - FileCleaner Documentation" not in v101_en
     assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="en"' in v101_en
     assert 'href="https://filecleaner.lightpath.fr/v1.0.1/fr/" hreflang="fr"' in v101_en
     assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="x-default"' in v101_en
     assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="en"' in v101_fr
+    main_en_log = (out_dir / "main" / "ACTION_LOGBOOK" / "index.html").read_text(encoding="utf-8")
+    main_fr_log = (out_dir / "main" / "fr" / "ACTION_LOGBOOK" / "index.html").read_text(encoding="utf-8")
+    main_en_team = (out_dir / "main" / "team-sessions" / "team-session-2026-11-20" / "index.html").read_text(encoding="utf-8")
+    assert 'href="https://filecleaner.lightpath.fr/main/ACTION_LOGBOOK/" hreflang="en"' in main_en_log
+    assert 'href="https://filecleaner.lightpath.fr/main/fr/ACTION_LOGBOOK/" hreflang="fr"' in main_en_log
+    assert 'href="https://filecleaner.lightpath.fr/main/ACTION_LOGBOOK/" hreflang="en"' in main_fr_log
+    assert 'href="https://filecleaner.lightpath.fr/main/fr/ACTION_LOGBOOK/" hreflang="fr"' in main_fr_log
+    assert 'href="https://filecleaner.lightpath.fr/main/team-sessions/team-session-2026-11-20/" hreflang="en"' in main_en_team
+    assert 'hreflang="fr"' not in main_en_team
     assert 'property="og:title"' in v101_en
     assert 'name="twitter:card"' in v101_en
     assert '"@type":"SoftwareApplication"' in v101_en

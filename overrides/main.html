@@ -5,21 +5,26 @@
 {% if page and page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
 {% if page and page.previous_page %}<link rel="prev" href="{{ page.previous_page.url | url }}">{% endif %}
 {% if page and page.next_page %}<link rel="next" href="{{ page.next_page.url | url }}">{% endif %}
-{% if config.extra and config.extra.seo_hreflang %}{% for alt in config.extra.seo_hreflang %}<link rel="alternate" href="{{ alt.href }}" hreflang="{{ alt.lang }}">{% endfor %}{% elif config.extra and config.extra.alternate is iterable %}{% for alt in config.extra.alternate %}<link rel="alternate" href="{{ alt.link | url }}" hreflang="{{ alt.lang | d(config.theme.language | d('en')) }}">{% endfor %}{% endif %}
+{% set hl = seo_hreflang if seo_hreflang is defined else (config.extra.seo_hreflang if (config.extra and config.extra.seo_hreflang and page and page.is_homepage) else []) %}
+{% if hl %}{% for alt in hl %}<link rel="alternate" href="{{ alt.href }}" hreflang="{{ alt.lang }}">{% endfor %}{% elif config.extra and config.extra.alternate is iterable %}{% for alt in config.extra.alternate %}<link rel="alternate" href="{{ alt.link | url }}" hreflang="{{ alt.lang | d(config.theme.language | d('en')) }}">{% endfor %}{% endif %}
 <link rel="icon" href="{{ config.theme.favicon | url }}"><meta name="generator" content="mkdocs-{{ mkdocs_version }}, mkdocs-material">
 {% endblock %}
 {% block htmltitle %}
 {% set mt = (page.meta.title | default('', true) | trim) if (page and page.meta and page.meta.title) else '' %}
-{% set pt = mt if mt else ((page.title | striptags | trim) if (page and page.title) else '') %}
-{% if page and page.is_homepage %}<title>{{ pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name }}</title>
+{% set raw_pt = mt if mt else ((page.title | striptags | trim) if (page and page.title) else '') %}
+{% set pt = '' if (raw_pt | lower) in ['accueil', 'home'] else raw_pt %}
+{% set hp_t = (config.extra.homepage_title | trim) if (config.extra and config.extra.homepage_title) else '' %}
+{% if page and page.is_homepage %}<title>{{ mt if (mt and (mt | lower) not in ['accueil', 'home']) else (hp_t if hp_t else (pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name)) }}</title>
 {% elif pt and pt != config.site_name and config.site_name not in pt %}<title>{{ pt }} - {{ config.site_name }}</title>
 {% else %}<title>{{ pt or config.site_name }}</title>{% endif %}
 {% endblock %}
 {% block extrahead %}
 {% if page %}
-{% set mt = (page.meta.title | default('', true) | trim) if (page.meta and page.meta.title) else '' %}
-{% set pt = mt if mt else ((page.title | striptags | trim) if page.title else '') %}
-{% set st = (pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name) if page.is_homepage else ((pt ~ " - " ~ config.site_name) if (pt and pt != config.site_name and config.site_name not in pt) else (pt or config.site_name)) %}
+{% set mt = (page.meta.title | default('', true) | trim) if (page and page.meta and page.meta.title) else '' %}
+{% set raw_pt = mt if mt else ((page.title | striptags | trim) if page.title else '') %}
+{% set pt = '' if (raw_pt | lower) in ['accueil', 'home'] else raw_pt %}
+{% set hp_t = (config.extra.homepage_title | trim) if (config.extra and config.extra.homepage_title) else '' %}
+{% set st = (mt if (mt and (mt | lower) not in ['accueil', 'home']) else (hp_t if hp_t else (pt if (pt and pt != config.site_name and config.site_name not in pt) else config.site_name))) if page.is_homepage else ((pt ~ " - " ~ config.site_name) if (pt and pt != config.site_name and config.site_name not in pt) else (pt or config.site_name)) %}
 {% set sd = page.meta.description if (page.meta and page.meta.description) else config.site_description %}
 {% set su = page.canonical_url if page.canonical_url else config.site_url %}
 {% set si = (config.site_url ~ "assets/logo.png") if config.site_url else "" %}
