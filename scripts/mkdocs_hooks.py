@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from mkdocs.structure.files import Files
 
 DEFAULT_REPO_URL = "https://github.com/jmrenouard/FileCleaner"
+DEFAULT_CF_BEACON_TOKEN = "9972009f5a4a4d97967aeb75a5ef1c6a"
 VIRTUAL_DOCS: dict[str, tuple[str, str]] = {
     "overview-en.md": ("README.md", ""),
     "overview-fr.md": ("README.fr.md", ""),
@@ -921,6 +922,25 @@ def on_config(config: Any) -> Any:
 
     config.edit_uri = "edit/main/docs/" if _effective_repo_ref() == "main" else ""
     _sync_alternate_switcher(config, lang=lang)
+
+    extra = getattr(config, "extra", None)
+    if not isinstance(extra, dict):
+        config.extra = {}
+        extra = config.extra
+    extra["cf_beacon_token"] = os.environ.get(
+        "CF_BEACON_TOKEN", DEFAULT_CF_BEACON_TOKEN
+    ).strip()
+    parsed_site = urlsplit(str(getattr(config, "site_url", "") or "").strip())
+    if parsed_site.scheme and parsed_site.netloc:
+        origin = f"{parsed_site.scheme}://{parsed_site.netloc}"
+        en_base, fr_base = _derive_language_base_paths(str(config.site_url), lang=lang)
+        en_abs = f"{origin}{en_base}"
+        fr_abs = f"{origin}{fr_base}"
+        extra["seo_hreflang"] = [
+            {"lang": "en", "href": en_abs},
+            {"lang": "fr", "href": fr_abs},
+            {"lang": "x-default", "href": en_abs},
+        ]
 
     mdx = getattr(config, "mdx_configs", None)
     if isinstance(mdx, dict):

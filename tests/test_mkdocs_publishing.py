@@ -667,6 +667,12 @@ def test_mkdocs_hooks_fr_language_isolation_and_alternate_links(
     assert cfg_fr["site_url"] == "https://filecleaner.lightpath.fr/v1.0.1/fr/"
     alt_map = {item["lang"]: item["link"] for item in cfg_fr["extra"]["alternate"]}
     assert alt_map == {"en": "/v1.0.1/", "fr": "/v1.0.1/fr/"}
+    assert cfg_fr["extra"]["seo_hreflang"] == [
+        {"lang": "en", "href": "https://filecleaner.lightpath.fr/v1.0.1/"},
+        {"lang": "fr", "href": "https://filecleaner.lightpath.fr/v1.0.1/fr/"},
+        {"lang": "x-default", "href": "https://filecleaner.lightpath.fr/v1.0.1/"},
+    ]
+    assert cfg_fr["extra"]["cf_beacon_token"] == hooks.DEFAULT_CF_BEACON_TOKEN
     assert cfg_fr["nav"] == [
         {"Accueil": "index.md"},
         {"Tutoriels": ["01-tutoriels/index.md"]},
@@ -818,6 +824,14 @@ def test_build_versioned_docs_render_htaccess_and_redirect_html() -> None:
     assert "/main/$1" in htaccess
     assert "R=302" in htaccess
     assert "ErrorDocument 404 /v1.0.1/404.html" in htaccess
+    assert "SetEnvIf Request_URI" in htaccess
+    assert 'X-Robots-Tag "noindex, follow" env=NOINDEX_DOC' in htaccess
+    assert "<If " not in htaccess
+    assert "no-cache, no-store, must-revalidate" in htaccess
+    assert "Sitemap: https://filecleaner.lightpath.fr/sitemap.xml" in builder.render_robots_txt("https://filecleaner.lightpath.fr")
+    assert "<sitemapindex" in builder.render_root_sitemap_xml(["https://filecleaner.lightpath.fr/v1.0.1/sitemap.xml"])
+    assert "https://filecleaner.lightpath.fr/v1.0.1/" in builder.render_llms_txt("https://filecleaner.lightpath.fr", "v1.0.1")
+    assert "26999CE6D22B64092F4F3CB9159AC386" in builder.BINGSITEAUTH_XML
 
     redirect_html = builder.render_redirect_html("/v1.0.1/", "FileCleaner Documentation")
     assert "<!doctype html>" in redirect_html.lower()
@@ -870,6 +884,10 @@ def test_build_versioned_docs_end_to_end_worktree_v101_and_v100(tmp_path: Path) 
         out_dir / "index.html",
         out_dir / "fr" / "index.html",
         out_dir / ".htaccess",
+        out_dir / "robots.txt",
+        out_dir / "sitemap.xml",
+        out_dir / "llms.txt",
+        out_dir / "BingSiteAuth.xml",
         out_dir / "latest" / "index.html",
         out_dir / "dev" / "index.html",
         out_dir / "main" / "index.html",
@@ -888,6 +906,22 @@ def test_build_versioned_docs_end_to_end_worktree_v101_and_v100(tmp_path: Path) 
 
     assert '<html lang="fr"' in (out_dir / "main" / "fr" / "index.html").read_text(encoding="utf-8")
     assert '<html lang="en"' in (out_dir / "main" / "index.html").read_text(encoding="utf-8")
+
+    v101_en = (out_dir / "v1.0.1" / "index.html").read_text(encoding="utf-8")
+    v101_fr = (out_dir / "v1.0.1" / "fr" / "index.html").read_text(encoding="utf-8")
+    assert "<title>FileCleaner Documentation</title>" in v101_en
+    assert "FileCleaner Documentation - FileCleaner Documentation" not in v101_en
+    assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="en"' in v101_en
+    assert 'href="https://filecleaner.lightpath.fr/v1.0.1/fr/" hreflang="fr"' in v101_en
+    assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="x-default"' in v101_en
+    assert 'href="https://filecleaner.lightpath.fr/v1.0.1/" hreflang="en"' in v101_fr
+    assert 'property="og:title"' in v101_en
+    assert 'name="twitter:card"' in v101_en
+    assert '"@type":"SoftwareApplication"' in v101_en
+    assert "9972009f5a4a4d97967aeb75a5ef1c6a" in v101_en
+    root_sitemap = (out_dir / "sitemap.xml").read_text(encoding="utf-8")
+    assert "https://filecleaner.lightpath.fr/v1.0.1/sitemap.xml" in root_sitemap
+    assert "https://filecleaner.lightpath.fr/v1.0.1/fr/sitemap.xml" in root_sitemap
 
     fr_versions = json.loads((out_dir / "main" / "versions.json").read_text(encoding="utf-8"))
     fr_by_ver = {entry["version"]: entry for entry in fr_versions}
@@ -944,6 +978,7 @@ def test_docs_publish_workflow_triggers_permissions_build_and_sftp_deploy() -> N
     assert triggers["push"]["branches"] == ["main"]
     assert triggers["pull_request"]["branches"] == ["main"]
     assert triggers["push"]["paths"] == triggers["pull_request"]["paths"]
+    assert "overrides/**" in triggers["push"]["paths"]
     for required_path in (
         "docs/**",
         "mkdocs.yml",
